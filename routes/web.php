@@ -5,6 +5,7 @@ use App\Http\Controllers\ProdiController;
 use App\Http\Controllers\MahasiswaController;
 use App\Http\Controllers\PengarangController;
 use App\Http\Controllers\DetilPinjamController;
+use App\Http\Controllers\PengembalianController;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
@@ -51,7 +52,10 @@ Route::post('/peminjaman/autocomplete', [App\Http\Controllers\PeminjamanControll
 Route::post('/peminjaman/buku/autocomplete', [App\Http\Controllers\PeminjamanController::class, 'getDataBuku'])->name('peminjam.buku');
 Route::post('/peminjaman/tambah', [App\Http\Controllers\PeminjamanController::class, 'store'])->name('peminjam.tambah');
 
-//
+//pengembalian
+Route::get('/pengembalian', [PengembalianController::class, 'index']);
+Route::get('/pengembalian/{id}', [PengembalianController::class, 'show']);
+Route::post('/pengembalian/{id}', [PengembalianController::class, 'proses']);
 
 
 //detil
