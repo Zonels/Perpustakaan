@@ -6,6 +6,7 @@ use App\Http\Controllers\MahasiswaController;
 use App\Http\Controllers\PengarangController;
 use App\Http\Controllers\DetilPinjamController;
 use App\Http\Controllers\PengembalianController;
+use App\Http\Controllers\PeminjamanController;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
@@ -47,20 +48,31 @@ Route::post('/pengarang/update/{id}', [PengarangController::class, 'update']);
 Route::delete('/pengarang/delete/{id}', [PengarangController::class, 'destroy']);
 
 //pinjam
-Route::get('/peminjaman', [App\Http\Controllers\PeminjamanController::class, 'index']);
-Route::post('/peminjaman/autocomplete', [App\Http\Controllers\PeminjamanController::class, 'aksiAutoComplete'])->name('peminjam.cari');
-Route::post('/peminjaman/buku/autocomplete', [App\Http\Controllers\PeminjamanController::class, 'getDataBuku'])->name('peminjam.buku');
-Route::post('/peminjaman/tambah', [App\Http\Controllers\PeminjamanController::class, 'store'])->name('peminjam.tambah');
+
+
+
+
+// Peminjaman
+Route::get('/peminjaman', [PeminjamanController::class, 'index']);
+Route::post('/peminjaman/autocomplete', [PeminjamanController::class, 'aksiAutoComplete'])->name('peminjam.cari');
+Route::post('/peminjaman/buku/autocomplete', [PeminjamanController::class, 'getDataBuku'])->name('peminjam.buku');
+Route::post('/peminjaman/tambah', [PeminjamanController::class, 'store'])->name('peminjam.tambah');
+
+// Pengembalian
+Route::get('/kembali', [PeminjamanController::class, 'indexKembali'])->name('kembali.index');
+Route::get('/kembali/{nim}', [PeminjamanController::class, 'show'])->name('kembali.nim');
+Route::post('/kembali/tambah', [PeminjamanController::class, 'showKembali'])->name('kembali.tambah');
 
 //pengembalian
-Route::get('/pengembalian', [PengembalianController::class, 'index']);
-Route::get('/pengembalian/{id}', [PengembalianController::class, 'show']);
-Route::post('/pengembalian/{id}', [PengembalianController::class, 'proses']);
+// Route::get('/pengembalian', [PengembalianController::class, 'index']);
+// Route::get('/pengembalian/{id}', [PengembalianController::class, 'show']);
+// Route::post('/pengembalian/{id}', [PengembalianController::class, 'proses']);
 
 
 //detil
 Route::get('/daftar-peminjaman', [App\Http\Controllers\DetilPinjamController::class, 'index']);
 Route::get('/daftar-peminjaman/{id}', [App\Http\Controllers\DetilPinjamController::class, 'show']);
+// Route::delete('/daftar-peminjaman/{id}', [DetilPinjamController::class, 'destroy']);
 
 
 // Route::get('/mhs/about', function () {

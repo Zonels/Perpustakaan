@@ -30,7 +30,7 @@
             <div class="card-body">
                 <div class="row no-gutters align-items-center">
                     <div class="col mr-2">
-                        <a href="/pengembalian" class="btn btn-success">
+                        <a href="/kembali" class="btn btn-success">
                             Pengembalian Buku
                         </a>
                     </div>

@@ -17,62 +17,45 @@ class PeminjamanController extends Controller
 
     public function aksiAutoComplete(Request $request)
     {
-        $search = $request->search;
-
-        $cari = DB::table('mahasiswas')
-            ->select('nama_mhs', 'nim')
-            ->when($search !== '' && $search !== null, function ($q) use ($search) {
-                $q->where('nama_mhs', 'like', '%' . $search . '%');
+        $data = DB::table('mahasiswas')
+            ->select('nim as value', 'nama_mhs as label')
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $escaped = addcslashes($request->input('search'), '%_\\');
+                $q->where('nama_mhs', 'like', "%{$escaped}%");
             })
-            ->orderBy('nama_mhs', 'asc')
+            ->orderBy('nama_mhs')
             ->limit(5)
             ->get();
 
-        $response = [];
-        foreach ($cari as $mhs) {
-            $response[] = [
-                'value' => $mhs->nim,
-                'label' => $mhs->nama_mhs,
-            ];
-        }
-
-        return response()->json($response);
+        return response()->json($data);
     }
 
     public function getDataBuku(Request $request)
     {
-        $search = $request->search;
-
-        $buku = Buku::select('kode_buku', 'judul_buku', 'jumlah')
-            ->when($search !== '' && $search !== null, function ($q) use ($search) {
-                $q->where('judul_buku', 'like', '%' . $search . '%');
+        $data = Buku::select('kode_buku as value', 'judul_buku as label', 'jumlah')
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $escaped = addcslashes($request->input('search'), '%_\\');
+                $q->where('judul_buku', 'like', "%{$escaped}%");
             })
-            ->orderBy('judul_buku', 'asc')
+            ->orderBy('judul_buku')
             ->limit(5)
             ->get();
 
-        $response = [];
-        foreach ($buku as $item) {
-            $response[] = [
-                'value' => $item->kode_buku,
-                'label' => $item->judul_buku,
-                'jumlah' => $item->jumlah,
-            ];
-        }
-
-        return response()->json($response);
+        return response()->json($data);
     }
 
     public function store(Request $request)
     {
+        $kodeBukuCount = is_array($request->input('kode_buku')) ? count($request->input('kode_buku')) : 0;
+
         $validated = $request->validate([
             'nim' => 'required|exists:mahasiswas,nim',
             'tanggal_pinjam' => 'required|date',
             'tanggal_kembali' => 'required|date|after_or_equal:tanggal_pinjam',
             'pegawai_id' => 'required|integer',
             'kode_buku' => 'required|array|min:1',
-            'kode_buku.*' => 'required|distinct',
-            'jml_pinjam' => 'required|array|size:' . count($request->input('kode_buku', [])),
+            'kode_buku.*' => 'required|distinct|exists:bukus,kode_buku',
+            'jml_pinjam' => 'required|array|size:' . $kodeBukuCount,
             'jml_pinjam.*' => 'required|integer|min:1',
         ]);
 
@@ -88,15 +71,11 @@ class PeminjamanController extends Controller
                 $qty = (int) $validated['jml_pinjam'][$i];
                 $buku = Buku::where('kode_buku', $kode)->lockForUpdate()->first();
 
-                if (!$buku) {
+                if (!$buku || $buku->jumlah < $qty) {
+                    $judul = $buku->judul_buku ?? $kode;
+                    $sisa = $buku->jumlah ?? 0;
                     throw ValidationException::withMessages([
-                        'kode_buku' => "Buku dengan kode {$kode} tidak ditemukan.",
-                    ]);
-                }
-
-                if ($buku->jumlah < $qty) {
-                    throw ValidationException::withMessages([
-                        'jml_pinjam' => "Stok buku {$buku->judul_buku} tidak mencukupi (tersisa {$buku->jumlah}).",
+                        'jml_pinjam' => "Stok buku {$judul} tidak mencukupi (tersisa {$sisa}).",
                     ]);
                 }
 
@@ -105,10 +84,77 @@ class PeminjamanController extends Controller
                     'status' => 1,
                 ]);
 
-                Buku::where('kode_buku', $kode)->decrement('jumlah', $qty);
+                $buku->decrement('jumlah', $qty);
             }
         });
 
         return redirect('/')->with('success', 'Peminjaman berhasil disimpan.');
+    }
+
+    public function indexKembali()
+    {
+        return view('pinjam.kembali');
+    }
+
+    public function show($nim)
+    {
+        try {
+            // Sesuaikan nama tabel ('pinjams', 'detil_pinjams', 'bukus') & kolom FK jika berbeda
+            $rows = DB::table('detil_pinjams')
+                ->join('pinjams', 'detil_pinjams.pinjam_id', '=', 'pinjams.id')
+                ->join('bukus', 'detil_pinjams.kode_buku', '=', 'bukus.kode_buku')
+                ->where('pinjams.nim', $nim)
+                ->where('detil_pinjams.status', 1)
+                ->select(
+                    'detil_pinjams.id as detil_id',
+                    'pinjams.id as pinjam_id',
+                    'bukus.kode_buku',
+                    'bukus.judul_buku',
+                    'detil_pinjams.jml_pinjam',
+                    'pinjams.tanggal_pinjam',
+                    'pinjams.tanggal_kembali'
+                )
+                ->get();
+
+            return response()->json($rows);
+        } catch (\Throwable $e) {
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
+
+    public function showKembali(Request $request)
+    {
+        $checked = array_map('strval', $request->input('kembali', []));
+        $pinjamIds = $request->input('pinjam_id', []);
+        $kodeBukus = $request->input('kode_buku', []);
+
+        DB::transaction(function () use ($checked, $pinjamIds, $kodeBukus) {
+            foreach ($checked as $idx) {
+                $i = (int) $idx - 1;
+                if (!isset($pinjamIds[$i], $kodeBukus[$i])) {
+                    continue;
+                }
+
+                $pinjam = Pinjam::find($pinjamIds[$i]);
+                $buku = $pinjam?->detil()
+                    ->where('bukus.kode_buku', $kodeBukus[$i])
+                    ->wherePivot('status', 1)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$buku) {
+                    continue;
+                }
+
+                $pinjam->detil()->updateExistingPivot($kodeBukus[$i], ['status' => 2]);
+
+                Buku::where('kode_buku', $kodeBukus[$i])
+                    ->lockForUpdate()
+                    ->first()
+                    ?->increment('jumlah', (int) $buku->pivot->jml_pinjam);
+            }
+        });
+
+        return redirect('/kembali')->with('success', 'Pengembalian buku berhasil diproses.');
     }
 }
