@@ -47,8 +47,6 @@ Route::get('/pengarang/edit/{id}', [PengarangController::class, 'edit']);
 Route::post('/pengarang/update/{id}', [PengarangController::class, 'update']);
 Route::delete('/pengarang/delete/{id}', [PengarangController::class, 'destroy']);
 
-//pinjam
-
 
 
 
